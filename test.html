@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>スイングノート テスト</title>
+<style>body{font:14px -apple-system,sans-serif;padding:16px}.ok{color:#1a7f37}.ng{color:#c62828;font-weight:bold}</style>
+</head>
+<body>
+<h1>スイングノート テスト</h1>
+<div id="out"></div>
+<script src="logic.js"></script>
+<script>
+const results = [];
+function test(name, fn) {
+  try { fn(); results.push({ name, ok: true }); }
+  catch (e) { results.push({ name, ok: false, msg: e.message }); }
+}
+function eq(a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`期待 ${JSON.stringify(b)} / 実際 ${JSON.stringify(a)}`); }
+function throws(fn) { try { fn(); } catch (e) { if (e instanceof GN.NoteError) return; throw e; } throw new Error('エラーになるはずが、ならなかった'); }
+
+const fresh = () => { const s = GN.emptyState(); return { s, v: GN.activeVersion(s) }; };
+
+test('クラブは6種類（メモと同じ並び）', () => eq(GN.CLUBS, ['共通','ドライバー','ウッド','アイアン','ウェッジ','パター']));
+test('初期状態は使用中の理論が1つ', () => { const { s } = fresh(); eq(s.versions.length, 1); eq(s.versions[0].active, true); });
+test('項目を追加できる', () => { const { s, v } = fresh(); GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: ' ボールの先のターフを取る ' }); eq(GN.itemsOf(v, 'アイアン').map(i => i.text), ['ボールの先のターフを取る']); });
+test('空の内容は追加できない', () => { const { s, v } = fresh(); throws(() => GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: '  ' })); });
+test('知らないクラブは追加できない', () => { const { s, v } = fresh(); throws(() => GN.addItem(s, v.id, { club: 'ユーティリティ', kind: 'tip', text: 'x' })); });
+test('全体の考え方とワンポイントを分けて取り出せる', () => {
+  const { s, v } = fresh();
+  GN.addItem(s, v.id, { club: '共通', kind: 'principle', text: '体の回転で打つ' });
+  GN.addItem(s, v.id, { club: '共通', kind: 'tip', text: '右ひざを内側へ' });
+  eq(GN.itemsOf(v, '共通', 'principle').map(i => i.text), ['体の回転で打つ']);
+  eq(GN.itemsOf(v, '共通', 'tip').map(i => i.text), ['右ひざを内側へ']);
+});
+test('★は1クラブ3つまで', () => {
+  const { s, v } = fresh();
+  for (let n = 0; n < 3; n++) GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: 'p' + n, star: true });
+  const extra = GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: 'p4' });
+  throws(() => GN.toggleStar(s, v.id, extra.id));
+  // 別のクラブには付けられる
+  const d = GN.addItem(s, v.id, { club: 'ドライバー', kind: 'tip', text: 'd' });
+  eq(GN.toggleStar(s, v.id, d.id).star, true);
+});
+test('★を外せば、また別の項目に付けられる', () => {
+  const { s, v } = fresh();
+  const a = [0,1,2].map(n => GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: 'p' + n, star: true }));
+  const b = GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: 'b' });
+  GN.toggleStar(s, v.id, a[0].id);
+  eq(GN.toggleStar(s, v.id, b.id).star, true);
+});
+test('クラブを移すと、移した先の★の数も守られる', () => {
+  const { s, v } = fresh();
+  [0,1,2].forEach(n => GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: 'p' + n, star: true }));
+  const w = GN.addItem(s, v.id, { club: 'ウェッジ', kind: 'tip', text: 'w', star: true });
+  throws(() => GN.updateItem(s, v.id, w.id, { club: 'パター' }));
+});
+test('サマリは★だけ。共通の★も添えられる', () => {
+  const { s, v } = fresh();
+  GN.addItem(s, v.id, { club: '共通', kind: 'principle', text: '回転', star: true });
+  GN.addItem(s, v.id, { club: 'ドライバー', kind: 'tip', text: 'ティー高め', star: true });
+  GN.addItem(s, v.id, { club: 'ドライバー', kind: 'tip', text: '★なし' });
+  const sm = GN.summary(v, 'ドライバー');
+  eq(sm.club.tip.map(i => i.text), ['ティー高め']);
+  eq(sm.common.principle.map(i => i.text), ['回転']);
+  eq(GN.summary(v, '共通').common, null);
+});
+test('まとめて取り込み：1行1項目、行頭の記号と空行を除く', () => {
+  const { s, v } = fresh();
+  GN.addMany(s, v.id, { club: 'ウッド', kind: 'tip', text: '・払うように打つ\n\n- ボール位置は左寄り\n1. 力まない\n  ' });
+  eq(GN.itemsOf(v, 'ウッド').map(i => i.text), ['払うように打つ', 'ボール位置は左寄り', '力まない']);
+});
+test('理論をコピーして新しい版を作れる（元は変わらない）', () => {
+  const { s, v } = fresh();
+  const it = GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: 'ハンドファースト' });
+  const v2 = GN.addVersion(s, { name: '〇〇コーチ版', source: 'YouTube' }, v.id);
+  GN.updateItem(s, v2.id, v2.items[0].id, { text: 'ハンドファーストを強めに' });
+  eq(v.items[0].text, 'ハンドファースト');
+  eq(v2.items[0].lid, it.lid);
+  eq(v2.active, false);
+});
+test('使用中は常に1つ', () => {
+  const { s, v } = fresh();
+  const v2 = GN.addVersion(s, { name: '新理論' });
+  GN.setActive(s, v2.id);
+  eq(s.versions.filter(x => x.active).map(x => x.id), [v2.id]);
+  eq(GN.activeVersion(s).id, v2.id);
+});
+test('使用中の理論は削除できない／それ以外は削除できる', () => {
+  const { s, v } = fresh();
+  const v2 = GN.addVersion(s, { name: '古い理論' });
+  throws(() => GN.deleteVersion(s, v.id));
+  GN.deleteVersion(s, v2.id);
+  eq(s.versions.length, 1);
+});
+test('名前のない理論は作れない', () => { const { s } = fresh(); throws(() => GN.addVersion(s, { name: ' ' })); });
+test('比較：追加・削除・変更がわかる', () => {
+  const { s, v } = fresh();
+  GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: '残す' });
+  GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: '消す' });
+  GN.addItem(s, v.id, { club: 'パター', kind: 'tip', text: '変える前' });
+  const v2 = GN.addVersion(s, { name: '新' }, v.id);
+  GN.deleteItem(s, v2.id, v2.items.find(i => i.text === '消す').id);
+  GN.updateItem(s, v2.id, v2.items.find(i => i.text === '変える前').id, { text: '変えた後' });
+  GN.addItem(s, v2.id, { club: 'ドライバー', kind: 'principle', text: '新しい考え' });
+  const d = GN.compare(v, v2);
+  eq(d['アイアン'].removed.map(i => i.text), ['消す']);
+  eq(d['アイアン'].added.length + d['アイアン'].changed.length, 0);
+  eq(d['パター'].changed.map(c => [c.before.text, c.after.text]), [['変える前', '変えた後']]);
+  eq(d['ドライバー'].added.map(i => i.text), ['新しい考え']);
+});
+test('比較：3世代あとでも元の項目と対応づく', () => {
+  const { s, v } = fresh();
+  GN.addItem(s, v.id, { club: '共通', kind: 'principle', text: 'A' });
+  const v2 = GN.addVersion(s, { name: '2' }, v.id);
+  const v3 = GN.addVersion(s, { name: '3' }, v2.id);
+  GN.updateItem(s, v3.id, v3.items[0].id, { text: 'A改' });
+  eq(GN.compare(v, v3)['共通'].changed.length, 1);
+});
+test('バックアップの読み込み：正しいデータは通る', () => {
+  const { s } = fresh();
+  const back = GN.validateImport(JSON.parse(JSON.stringify(s)));
+  eq(back.versions.length, 1);
+});
+test('バックアップの読み込み：違うファイルは断る', () => {
+  throws(() => GN.validateImport({ hello: 1 }));
+  throws(() => GN.validateImport({ versions: [{ id: 'x', name: 'n', items: [{ text: 't', club: '傘', kind: 'tip' }] }] }));
+});
+test('バックアップの読み込み：使用中が無くても1つに直す', () => {
+  const d = GN.validateImport({ versions: [{ id: 'a', name: 'a', items: [] }, { id: 'b', name: 'b', items: [] }] });
+  eq(d.versions.map(v => v.active), [true, false]);
+});
+
+const ng = results.filter(r => !r.ok);
+document.getElementById('out').innerHTML =
+  `<p class="${ng.length ? 'ng' : 'ok'}">${results.length}件中 ${results.length - ng.length}件 合格</p>` +
+  results.map(r => `<div class="${r.ok ? 'ok' : 'ng'}">${r.ok ? '✓' : '✗'} ${r.name}${r.ok ? '' : ' — ' + r.msg}</div>`).join('');
+window.TEST_RESULT = { total: results.length, failed: ng };
+</script>
+</body>
+</html>

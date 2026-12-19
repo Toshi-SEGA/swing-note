@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>スイングノート</title>
+<meta name="theme-color" content="#1f6b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="スイングノート">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">サマリ</h1>
+</header>
+<main id="main" aria-live="polite"></main>
+
+<nav class="tabs" aria-label="画面の切り替え">
+  <button data-tab="summary" aria-label="サマリ"><span class="ti">⛳</span><span>サマリ</span></button>
+  <button data-tab="notes" aria-label="ノート"><span class="ti">✎</span><span>ノート</span></button>
+  <button data-tab="versions" aria-label="理論"><span class="ti">⟲</span><span>理論</span></button>
+  <button data-tab="settings" aria-label="設定"><span class="ti">⚙</span><span>設定</span></button>
+</nav>
+
+<div id="sheet-backdrop" class="backdrop" hidden></div>
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" hidden></section>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
