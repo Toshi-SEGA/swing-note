@@ -1,5 +1,5 @@
 // 圏外でも動くように、アプリのファイルを iPhone に保存しておく
-const CACHE = 'swingnote-1.0.0';
+const CACHE = 'swingnote-1.1.0';
 const FILES = [
   './', './index.html', './style.css', './logic.js', './app.js', './manifest.json',
   './icon-180.png', './icon-192.png', './icon-512.png',

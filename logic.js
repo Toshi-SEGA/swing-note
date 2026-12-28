@@ -147,6 +147,22 @@
     v.items = v.items.filter((i) => i.id !== itemId);
   }
 
+  // 同じクラブ・同じ種類の中だけで、項目を1つ前／後ろの項目と入れ替える
+  // （画面の並びと一致させるため、クラブや種類をまたいで動かすことはしない）
+  function moveItem(state, versionId, itemId, dir) {
+    const v = findVersion(state, versionId);
+    const it = findItem(v, itemId);
+    const group = v.items.filter((i) => i.club === it.club && i.kind === it.kind);
+    const pos = group.indexOf(it);
+    const next = pos + (dir < 0 ? -1 : 1);
+    if (next < 0 || next >= group.length) return it;
+    const other = group[next];
+    const a = v.items.indexOf(it);
+    const b = v.items.indexOf(other);
+    v.items[a] = other; v.items[b] = it;
+    return it;
+  }
+
   function itemsOf(version, club, kind) {
     return version.items.filter((i) => i.club === club && (!kind || i.kind === kind));
   }
@@ -201,6 +217,6 @@
   global.GN = {
     CLUBS, KINDS, STAR_LIMIT, NoteError, emptyState, activeVersion, findVersion,
     addVersion, updateVersion, setActive, deleteVersion, addItem, addMany,
-    updateItem, toggleStar, deleteItem, itemsOf, summary, compare, validateImport, today,
+    updateItem, toggleStar, deleteItem, moveItem, itemsOf, summary, compare, validateImport, today,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

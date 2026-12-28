@@ -114,6 +114,19 @@ test('比較：3世代あとでも元の項目と対応づく', () => {
   GN.updateItem(s, v3.id, v3.items[0].id, { text: 'A改' });
   eq(GN.compare(v, v3)['共通'].changed.length, 1);
 });
+test('並び替え：同じクラブ・種類の中で上下に入れ替わる', () => {
+  const { s, v } = fresh();
+  GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: 'A' });
+  const b = GN.addItem(s, v.id, { club: 'アイアン', kind: 'tip', text: 'B' });
+  GN.addItem(s, v.id, { club: 'アイアン', kind: 'principle', text: 'P' });
+  GN.moveItem(s, v.id, b.id, -1);
+  eq(GN.itemsOf(v, 'アイアン', 'tip').map(i => i.text), ['B', 'A']);
+  // 先頭をさらに上へは動かない。種類の違う項目とも入れ替わらない
+  GN.moveItem(s, v.id, b.id, -1);
+  eq(GN.itemsOf(v, 'アイアン', 'tip').map(i => i.text), ['B', 'A']);
+  GN.moveItem(s, v.id, b.id, 1);
+  eq(GN.itemsOf(v, 'アイアン', 'tip').map(i => i.text), ['A', 'B']);
+});
 test('バックアップの読み込み：正しいデータは通る', () => {
   const { s } = fresh();
   const back = GN.validateImport(JSON.parse(JSON.stringify(s)));

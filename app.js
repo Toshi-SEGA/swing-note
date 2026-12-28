@@ -4,7 +4,7 @@
   const { CLUBS, KINDS, STAR_LIMIT } = GN;
   const KEY = 'swingnote.data.v1';
   const META_KEY = 'swingnote.meta.v1';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
 
   // ---------- 保存 ----------
   function load() {
@@ -90,10 +90,14 @@
     const list = (kind) => {
       const arr = GN.itemsOf(v, ui.club, kind);
       if (!arr.length) return '<div class="list"><div class="row none">まだありません</div></div>';
-      return '<div class="list">' + arr.map((i) => `
+      return '<div class="list">' + arr.map((i, n) => `
         <div class="row">
           <button class="star" data-act="star" data-id="${esc(i.id)}" aria-pressed="${!!i.star}" aria-label="サマリに表示">★</button>
           <button class="text" data-act="edit" data-id="${esc(i.id)}">${esc(i.text)}</button>
+          <span class="movers">
+            <button class="mv" data-act="up" data-id="${esc(i.id)}" aria-label="上へ移動" ${n === 0 ? 'disabled' : ''}>↑</button>
+            <button class="mv" data-act="down" data-id="${esc(i.id)}" aria-label="下へ移動" ${n === arr.length - 1 ? 'disabled' : ''}>↓</button>
+          </span>
         </div>`).join('') + '</div>';
     };
     return `
@@ -170,13 +174,49 @@
   }
 
   // ---------- シート（下から出る入力画面） ----------
+  // 開いた直後の入力値を控えておき、閉じる前に「書きかけかどうか」を判定する
+  let sheetSnapshot = null;
+  function sheetValues() {
+    const out = {};
+    $('#sheet').querySelectorAll('[name]').forEach((el) => {
+      if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; }
+      else if (el.type === 'checkbox') out[el.name] = el.checked;
+      else out[el.name] = el.value;
+    });
+    return out;
+  }
+  function sheetDirty() {
+    if (!sheetSnapshot) return false;
+    const now = sheetValues();
+    const keys = new Set([...Object.keys(sheetSnapshot), ...Object.keys(now)]);
+    for (const k of keys) { if (sheetSnapshot[k] !== now[k]) return true; }
+    return false;
+  }
   function openSheet(html) {
     $('#sheet').innerHTML = '<div class="grab"></div>' + html;
     $('#sheet').hidden = false; $('#sheet-backdrop').hidden = false;
+    sheetSnapshot = sheetValues();
     const first = $('#sheet').querySelector('textarea, input[type=text]');
     if (first) setTimeout(() => first.focus(), 50);
   }
-  function closeSheet() { $('#sheet').hidden = true; $('#sheet-backdrop').hidden = true; $('#sheet').innerHTML = ''; }
+  function closeSheet() { sheetSnapshot = null; $('#sheet').hidden = true; $('#sheet-backdrop').hidden = true; $('#sheet').innerHTML = ''; }
+  // 書きかけのまま閉じようとしたら、保存するか破棄するかを選んでもらう（フェールセーフ）
+  function requestCloseSheet() {
+    if ($('#sheet .guard')) return; // 選択が出ている間は、閉じる操作では消えないようにする
+    if (!sheetDirty()) return closeSheet();
+    const box = document.createElement('div');
+    box.className = 'guard';
+    box.innerHTML = `
+      <p><b>保存していない内容があります。</b><br>このまま閉じると、書いた内容は消えてしまいます。</p>
+      <div class="actions">
+        <button class="btn" data-act="guardSave">保存する</button>
+        <button class="btn danger" data-act="guardDiscard">破棄する</button>
+        <button class="btn sub" data-act="guardBack">編集に戻る</button>
+      </div>`;
+    const grab = $('#sheet .grab');
+    if (grab) grab.after(box); else $('#sheet').prepend(box);
+    box.scrollIntoView({ block: 'start' });
+  }
 
   const seg = (name, options, value) => '<div class="seg">' + Object.entries(options).map(([k, label]) =>
     `<label><input type="radio" name="${name}" value="${esc(k)}" ${k === value ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('') + '</div>';
@@ -318,14 +358,24 @@
   document.addEventListener('click', (ev) => {
     const tabBtn = ev.target.closest('.tabs button');
     if (tabBtn) return go(tabBtn.dataset.tab);
-    if (ev.target.id === 'sheet-backdrop') return closeSheet();
+    if (ev.target.id === 'sheet-backdrop') return requestCloseSheet();
     const el = ev.target.closest('[data-act]');
     if (!el || el.tagName === 'SELECT') return;
     const id = el.dataset.id;
     switch (el.dataset.act) {
       case 'club': ui.club = el.dataset.club; render(); break;
       case 'goto': go(el.dataset.tab); break;
-      case 'close': closeSheet(); break;
+      case 'close': requestCloseSheet(); break;
+      case 'guardSave': {
+        const g = $('#sheet .guard'); if (g) g.remove();
+        const saveBtn = $('#sheet [data-act="saveItem"], #sheet [data-act="saveBulk"], #sheet [data-act="saveVersion"]');
+        if (saveBtn) saveBtn.click(); else closeSheet();
+        break;
+      }
+      case 'guardDiscard': closeSheet(); break;
+      case 'guardBack': { const g = $('#sheet .guard'); if (g) g.remove(); break; }
+      case 'up': run(() => GN.moveItem(state, noteVersion().id, id, -1)); break;
+      case 'down': run(() => GN.moveItem(state, noteVersion().id, id, 1)); break;
       case 'star': {
         const v = noteVersion();
         run(() => GN.toggleStar(state, v.id, id));

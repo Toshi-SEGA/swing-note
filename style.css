@@ -101,6 +101,12 @@ main { padding: 12px 16px; max-width: 680px; margin: 0 auto; }
 .row .star[aria-pressed="true"] { color: var(--star); }
 .row .text { flex: 1; text-align: left; border: 0; background: none; padding: 13px 14px 13px 0; line-height: 1.5; }
 .row.none { padding: 14px; color: var(--sub); font-size: 15px; }
+.row .movers { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 8px 4px 0; }
+.row .mv {
+  width: 42px; height: 32px; border: 1.5px solid var(--line); background: #fff; border-radius: 9px;
+  font-size: 16px; line-height: 1; color: var(--green);
+}
+.row .mv:disabled { opacity: .28; }
 
 .btn {
   border: 0; border-radius: 12px; padding: 11px 16px; min-height: 46px; font-weight: 700;
@@ -170,6 +176,10 @@ textarea { min-height: 96px; resize: vertical; }
 .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #c8d0cb; margin: 4px auto 10px; }
 .sheet h2 { margin: 0 0 6px; font-size: 19px; }
 .sheet .sheetbar { display: flex; justify-content: space-between; align-items: center; }
+
+/* 未保存の確認（フェールセーフ） */
+.guard { background: #fff6dd; border: 1.5px solid #e3cd85; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.guard p { margin: 0 0 6px; font-size: 15px; }
 
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabh) + var(--safe-b) + 14px);
